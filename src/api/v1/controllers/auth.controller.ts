@@ -5,7 +5,6 @@ import { sendResponse } from '../helpers/baseResponse';
 import { JwtPayload } from '../types/auth.type';
 import { registerUserDto } from '../schemas/auth.schema';
 import roleRepository from '../repositories/role.repository';
-import userService from '../services/user.service';
 import tokenService from '../services/token.service';
 
 export class AuthController {
@@ -41,7 +40,13 @@ export class AuthController {
                 statusCode: 200,
                 success: true,
                 message: 'Login successful',
-                data: { token, role: role?.name || null },
+                data: {
+                    token,
+                    role: role?.name || null,
+                    username: user.username,
+                    email: user.email,
+                    name: user.name,
+                },
             });
         } catch (error: any) {
             console.log(error)
@@ -50,6 +55,44 @@ export class AuthController {
                 statusCode: 401,
                 success: false,
                 message: error.message || 'Invalid credentials',
+                data: null,
+            });
+        }
+    };
+
+    googleLogin = async (req: Request, res: Response) => {
+        try {
+            const rawToken = req.body.idToken || req.body.credential;
+            const { user, role, isNewUser } = await this.authService.loginWithGoogle(rawToken);
+
+            const payload: JwtPayload = { user_id: user.id };
+            const token = jwt.sign(payload, process.env.JWT_SECRET!, { expiresIn: '24h' });
+
+            return sendResponse({
+                res,
+                statusCode: 200,
+                success: true,
+                message: isNewUser
+                    ? 'Akun berhasil dibuat dan masuk dengan Google'
+                    : 'Berhasil masuk dengan Google',
+                data: {
+                    token,
+                    role,
+                    username: user.username,
+                    email: user.email,
+                    name: user.name,
+                    isNewUser,
+                },
+            });
+        } catch (error: any) {
+            const message = error.message || 'Gagal masuk dengan Google';
+            const statusCode = message.includes('GOOGLE_CLIENT_ID') ? 500 : 401;
+
+            return sendResponse({
+                res,
+                statusCode,
+                success: false,
+                message,
                 data: null,
             });
         }

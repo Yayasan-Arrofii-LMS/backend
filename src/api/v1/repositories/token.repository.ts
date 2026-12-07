@@ -1,10 +1,22 @@
-import { Reset_Token } from "@prisma/client";
+import { Prisma, Reset_Token } from "@prisma/client";
 import prisma from "../../../database";
 
 
 class TokenRepository {
-    async createToken(userId: string, resetToken: string) {
-        const token = await prisma.reset_Token.create({ data: { userId, token: resetToken } });
+    async createToken(
+        userId: string,
+        resetToken: string,
+        expiresAt?: Date,
+        tx?: Prisma.TransactionClient
+    ) {
+        const db = tx ?? prisma;
+        const token = await db.reset_Token.create({
+            data: {
+                userId,
+                token: resetToken,
+                ...(expiresAt ? { expiresAt } : {}),
+            },
+        });
         return token;
     }
 
@@ -14,7 +26,7 @@ class TokenRepository {
     }
 
     async deleteToken(token: string) {
-        await prisma.reset_Token.delete({ where: { token } });
+        await prisma.reset_Token.deleteMany({ where: { token } });
     }
 }
 

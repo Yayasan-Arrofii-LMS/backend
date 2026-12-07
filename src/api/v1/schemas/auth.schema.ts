@@ -79,6 +79,17 @@ export const resendOTPSchema = z.object({
     email: z.email(),
 });
 
+export const googleLoginSchema = z
+    .object({
+        idToken: z.string().min(1).optional(),
+        credential: z.string().min(1).optional(),
+    })
+    .refine((data) => Boolean(data.idToken || data.credential), {
+        message: "Google ID token wajib dikirim (idToken atau credential)",
+        path: ["idToken"],
+    });
+
 
 export type registerUserDto = z.infer<typeof registerSchema>;
 export type OTPInput = z.infer<typeof OTPSchema>;
+export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;

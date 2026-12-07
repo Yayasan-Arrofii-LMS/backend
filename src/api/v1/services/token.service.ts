@@ -1,34 +1,44 @@
-import { Reset_Token, User } from "@prisma/client";
+import { Prisma, Reset_Token } from "@prisma/client";
 import { generateResetToken } from "../helpers/token";
 import tokenRepository from "../repositories/token.repository";
 import userService from "./user.service";
 
+const DEFAULT_RESET_TOKEN_TTL_MS = 10 * 60 * 1000; // 10 minutes
+export const TEACHER_ACTIVATION_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 class TokenService {
-    async generateToken(data: { userId: string }) {
-        const { userId } = data;
-        const user = await userService.getUserById(userId);
+    async generateToken(data: {
+        userId: string;
+        expiresInMs?: number;
+        tx?: Prisma.TransactionClient;
+    }) {
+        const { userId, expiresInMs = DEFAULT_RESET_TOKEN_TTL_MS, tx } = data;
 
-        if (!user) {
-            throw new Error("User not found");
+        if (!tx) {
+            const user = await userService.getUserById(userId);
+            if (!user) {
+                throw new Error("User not found");
+            }
         }
 
         const resetToken = await generateResetToken();
-        const token = await tokenRepository.createToken(user.id, resetToken);
+        const expiresAt = new Date(Date.now() + expiresInMs);
+        const token = await tokenRepository.createToken(userId, resetToken, expiresAt, tx);
 
         return token;
+    }
+
+    private isExpired(foundToken: Reset_Token): boolean {
+        const expiresAtMs = foundToken.expiresAt
+            ? foundToken.expiresAt.getTime()
+            : foundToken.createdAt.getTime() + DEFAULT_RESET_TOKEN_TTL_MS;
+        return expiresAtMs < Date.now();
     }
 
     async verifyToken(token: string) {
         const foundToken: Reset_Token | null = await tokenRepository.findToken(token);
 
-        if (!foundToken) {
-            throw new Error("Invalid or expired token");
-        }
-
-        const expiresAt = new Date(foundToken.createdAt.getTime() + 10 * 60 * 1000); // 10 minutes
-
-        if (expiresAt < new Date()) {
+        if (!foundToken || this.isExpired(foundToken)) {
             throw new Error("Invalid or expired token");
         }
 
@@ -38,12 +48,16 @@ class TokenService {
     async findUserByToken(reset_token: string) {
         const foundToken: Reset_Token | null = await tokenRepository.findToken(reset_token);
 
-        if (!foundToken || foundToken.createdAt.getTime() + 5 * 60 * 1000 < Date.now()) {
+        if (!foundToken || this.isExpired(foundToken)) {
             return null;
         }
 
         const user = await userService.getUserById(foundToken.userId);
         return user;
+    }
+
+    async consumeToken(reset_token: string) {
+        await tokenRepository.deleteToken(reset_token);
     }
 }
 

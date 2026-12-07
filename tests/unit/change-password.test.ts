@@ -102,7 +102,7 @@ describe("Change Password Endpoints", () => {
         expect(res1.body.message).toBe("Kata sandi berhasil diperbarui");
 
         let updatedUser = await prisma.user.findUnique({ where: { id: userId } });
-        expect(await bcrypt.compare("NewPassword111!", updatedUser!.password)).toBe(true);
+        expect(await bcrypt.compare("NewPassword111!", updatedUser!.password!)).toBe(true);
 
         // 2. POST /api/v1/profile/change-password without currentPassword (optional)
         const res2 = await request(app)
@@ -116,7 +116,7 @@ describe("Change Password Endpoints", () => {
         expect(res2.body.message).toBe("Kata sandi berhasil diperbarui");
 
         updatedUser = await prisma.user.findUnique({ where: { id: userId } });
-        expect(await bcrypt.compare("NewPassword222!", updatedUser!.password)).toBe(true);
+        expect(await bcrypt.compare("NewPassword222!", updatedUser!.password!)).toBe(true);
 
         // 3. PATCH /api/v1/profile/change-password with valid currentPassword
         const res3 = await request(app)
@@ -131,6 +131,6 @@ describe("Change Password Endpoints", () => {
         expect(res3.body.message).toBe("Kata sandi berhasil diperbarui");
 
         updatedUser = await prisma.user.findUnique({ where: { id: userId } });
-        expect(await bcrypt.compare("NewPassword333!", updatedUser!.password)).toBe(true);
+        expect(await bcrypt.compare("NewPassword333!", updatedUser!.password!)).toBe(true);
     });
 });
