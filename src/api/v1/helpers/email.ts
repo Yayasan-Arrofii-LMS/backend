@@ -131,7 +131,6 @@ export const sendTeacherApprovalEmail = async (params: {
                 ">
                     <div><b>Email:</b> ${safeEmail}</div>
                     <div><b>Username:</b> ${safeUsername}</div>
-                    <div><b>Role:</b> Teacher (Guru)</div>
                 </div>
                 <p style="font-size: 15px; line-height: 1.6;">
                     Silakan klik tombol di bawah ini untuk mengatur kata sandi akun Anda:
@@ -149,11 +148,7 @@ export const sendTeacherApprovalEmail = async (params: {
                     ">Atur Kata Sandi Akun</a>
                 </div>
                 <p style="font-size: 13px; color: #666; line-height: 1.5;">
-                    Tautan di atas berlaku selama <b>7 hari</b> dan hanya dapat digunakan satu kali. Jika Anda menggunakan akun Google dengan alamat email ini, Anda juga dapat langsung masuk melalui tombol <b>Masuk dengan Google</b> pada halaman login.
-                </p>
-                <p style="font-size: 12px; color: #888; word-break: break-all;">
-                    Jika tombol tidak berfungsi, salin tautan berikut ke browser Anda:<br/>
-                    ${safeUrl}
+                    Tautan di atas berlaku selama <b>7 hari</b> dan hanya dapat digunakan satu kali. Jangan bagikan tautan ini kepada siapa pun. Jika Anda menggunakan akun Google dengan alamat email ini, Anda juga dapat langsung masuk melalui tombol <b>Masuk dengan Google</b> pada halaman login.
                 </p>
             </div>
             <p style="margin-top: 20px; text-align: center; font-size: 12px; color: #aaa;">
