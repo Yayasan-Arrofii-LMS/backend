@@ -6,6 +6,7 @@ import { NotFoundError } from "../errors/notfound.error";
 import { sendTeacherApprovalEmail, sendTeacherRejectionEmail } from "../helpers/email";
 import { generateUniqueUsername } from "../helpers/username";
 import teacherApplicationRepository from "../repositories/teacherApplication.repository";
+import tokenRepository from "../repositories/token.repository";
 import { userRepository } from "../repositories/user.repository";
 import { CreateTeacherApplicationDTO } from "../schemas/teacherApplication.schema";
 import tokenService, { TEACHER_ACTIVATION_TOKEN_TTL_MS } from "./token.service";
@@ -242,6 +243,72 @@ class TeacherApplicationService {
         return {
             application: updatedApplication,
             emailSent,
+        };
+    }
+
+    /**
+     * Kirim ulang tautan aktivasi (set-password) untuk pengajuan yang sudah APPROVED.
+     * Semua token lama milik user tersebut dihapus sehingga hanya tautan terbaru yang berlaku.
+     */
+    async resendActivation(id: number) {
+        const application = await teacherApplicationRepository.findById(id);
+        if (!application) {
+            throw new NotFoundError("Data pengajuan guru tidak ditemukan");
+        }
+
+        if (application.status !== TeacherApplicationStatus.APPROVED) {
+            throw new AppHttpError(
+                "Tautan aktivasi hanya dapat dikirim ulang untuk pengajuan berstatus APPROVED",
+                400
+            );
+        }
+
+        if (!application.createdUserId || !application.createdUser) {
+            throw new AppHttpError(
+                "Akun guru untuk pengajuan ini tidak ditemukan (mungkin sudah dihapus)",
+                404
+            );
+        }
+
+        const teacher = application.createdUser;
+
+        const resetToken = await prisma.$transaction(async (tx) => {
+            await tokenRepository.deleteTokensByUserId(teacher.id, tx);
+            return await tokenService.generateToken({
+                userId: teacher.id,
+                expiresInMs: TEACHER_ACTIVATION_TOKEN_TTL_MS,
+                tx,
+            });
+        });
+
+        const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:3000").replace(
+            /\/+$/,
+            ""
+        );
+        const setPasswordUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(
+            resetToken.token
+        )}`;
+
+        try {
+            await sendTeacherApprovalEmail({
+                email: teacher.email,
+                name: teacher.name,
+                username: teacher.username,
+                setPasswordUrl,
+                isResend: true,
+            });
+        } catch (err) {
+            console.error("Gagal mengirim ulang email aktivasi guru:", err);
+            throw new AppHttpError(
+                "Gagal mengirim email aktivasi. Periksa konfigurasi SMTP lalu coba lagi",
+                502
+            );
+        }
+
+        return {
+            application,
+            emailSent: true,
+            expiresAt: resetToken.expiresAt,
         };
     }
 }

@@ -203,6 +203,58 @@ class TeacherApplicationController {
         }
     };
 
+    resendActivation = async (req: Request, res: Response) => {
+        try {
+            const id = Number(req.params.id);
+            if (!Number.isInteger(id) || id < 1) {
+                return sendResponse({
+                    res,
+                    statusCode: 400,
+                    success: false,
+                    message: "ID pengajuan tidak valid",
+                    data: null,
+                });
+            }
+
+            const result = await teacherApplicationService.resendActivation(id);
+
+            return sendResponse({
+                res,
+                statusCode: 200,
+                success: true,
+                message: "Tautan aktivasi akun guru berhasil dikirim ulang",
+                data: result,
+            });
+        } catch (error) {
+            if (error instanceof NotFoundError) {
+                return sendResponse({
+                    res,
+                    statusCode: 404,
+                    success: false,
+                    message: error.message,
+                    data: null,
+                });
+            }
+            if (error instanceof AppHttpError) {
+                return sendResponse({
+                    res,
+                    statusCode: error.statusCode,
+                    success: false,
+                    message: error.message,
+                    data: null,
+                });
+            }
+            console.error("Error resending teacher activation:", error);
+            return sendResponse({
+                res,
+                statusCode: 500,
+                success: false,
+                message: "Terjadi kesalahan saat mengirim ulang tautan aktivasi",
+                data: null,
+            });
+        }
+    };
+
     rejectApplication = async (req: Request, res: Response) => {
         try {
             const id = Number(req.params.id);

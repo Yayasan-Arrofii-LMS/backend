@@ -30,6 +30,11 @@ router.patch(
     validateBody(rejectTeacherApplicationSchema),
     teacherApplicationController.rejectApplication
 );
+router.post(
+    "/applications/:id/resend-activation",
+    verifyRole(["Admin"]),
+    teacherApplicationController.resendActivation
+);
 
 router.get("/", verifyRole(["Admin"]), (req, res) => getAllTeachers(req, res));
 

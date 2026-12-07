@@ -299,4 +299,84 @@ describe("Teacher Application & Admin Approval Flow", () => {
         expect(loginRes.body.data.role).toBe("Teacher");
         expect(loginRes.body.data.token).toBeTruthy();
     });
+
+    it("resends activation link for APPROVED applications, invalidating previous tokens", async () => {
+        // REJECTED application cannot be resent
+        const rejectedRes = await request(app)
+            .post(`/api/v1/teachers/applications/${firstApplicationId}/resend-activation`)
+            .set("Authorization", `Bearer ${adminToken}`);
+        expect(rejectedRes.status).toBe(400);
+
+        // Non-admin is blocked
+        const studentRes = await request(app)
+            .post(`/api/v1/teachers/applications/${secondApplicationId}/resend-activation`)
+            .set("Authorization", `Bearer ${studentToken}`);
+        expect(studentRes.status).toBe(404);
+
+        const getTokenFromLastEmail = () => {
+            const calls = approvalEmailSpy.mock.calls;
+            const args = calls[calls.length - 1][0] as { setPasswordUrl: string; isResend?: boolean };
+            return {
+                token: new URL(args.setPasswordUrl).searchParams.get("token")!,
+                isResend: args.isResend,
+            };
+        };
+
+        // First resend
+        approvalEmailSpy.mockClear();
+        const firstResend = await request(app)
+            .post(`/api/v1/teachers/applications/${secondApplicationId}/resend-activation`)
+            .set("Authorization", `Bearer ${adminToken}`);
+        expect(firstResend.status).toBe(200);
+        expect(firstResend.body.success).toBe(true);
+        expect(approvalEmailSpy).toHaveBeenCalledTimes(1);
+        const first = getTokenFromLastEmail();
+        expect(first.isResend).toBe(true);
+
+        // Second resend invalidates the first token
+        const secondResend = await request(app)
+            .post(`/api/v1/teachers/applications/${secondApplicationId}/resend-activation`)
+            .set("Authorization", `Bearer ${adminToken}`);
+        expect(secondResend.status).toBe(200);
+        const second = getTokenFromLastEmail();
+        expect(second.token).not.toBe(first.token);
+
+        const oldTokenRecord = await prisma.reset_Token.findUnique({ where: { token: first.token } });
+        expect(oldTokenRecord).toBeNull();
+
+        const oldTokenRes = await request(app)
+            .patch("/api/v1/reset-password")
+            .send({
+                reset_token: first.token,
+                newPassword: "ResentPassword123!",
+                confirmPassword: "ResentPassword123!",
+            });
+        expect(oldTokenRes.status).toBe(400);
+
+        const newTokenRes = await request(app)
+            .patch("/api/v1/reset-password")
+            .send({
+                reset_token: second.token,
+                newPassword: "ResentPassword123!",
+                confirmPassword: "ResentPassword123!",
+            });
+        expect(newTokenRes.status).toBe(200);
+    });
+
+    it("returns 502 when SMTP fails during resend", async () => {
+        approvalEmailSpy.mockRejectedValueOnce(new Error("SMTP down"));
+        const res = await request(app)
+            .post(`/api/v1/teachers/applications/${secondApplicationId}/resend-activation`)
+            .set("Authorization", `Bearer ${adminToken}`);
+        expect(res.status).toBe(502);
+        expect(res.body.success).toBe(false);
+    });
+
+    it("escapes HTML special characters in email content", () => {
+        expect(emailHelper.escapeHtml(`<script>alert("x")</script> & 'y'`)).toBe(
+            "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &#39;y&#39;"
+        );
+        expect(emailHelper.escapeHtml(null)).toBe("");
+        expect(emailHelper.escapeHtml(undefined)).toBe("");
+    });
 });

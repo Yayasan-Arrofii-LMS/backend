@@ -28,6 +28,11 @@ class TokenRepository {
     async deleteToken(token: string) {
         await prisma.reset_Token.deleteMany({ where: { token } });
     }
+
+    async deleteTokensByUserId(userId: string, tx?: Prisma.TransactionClient) {
+        const db = tx ?? prisma;
+        await db.reset_Token.deleteMany({ where: { userId } });
+    }
 }
 
 export default new TokenRepository();
