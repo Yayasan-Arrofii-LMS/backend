@@ -12,6 +12,8 @@ app.use(express.urlencoded({ extended: true, limit: "500mb" }));
 const defaultOrigins = [
     "http://localhost:3000",
     "http://localhost:5173",
+    "https://sekolahalam.co",
+    "https://www.sekolahalam.co",
     "https://toronto-guild-enters-finder.trycloudflare.com"
 ];
 

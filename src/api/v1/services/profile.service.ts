@@ -11,6 +11,14 @@ interface UpdateProfileData {
     specialization?: string;
 }
 
+function formatProfileImageUrl(imagePath: string): string {
+    if (!imagePath) return "";
+    if (imagePath.startsWith("http://") || imagePath.startsWith("https://")) {
+        return imagePath;
+    }
+    return `${env.APP_URL}/${imagePath.replace(/^\/+/, "")}`;
+}
+
 class ProfileService {
     async getProfile(userId: string) {
         const user = await profileRepository.getUserProfile(userId);
@@ -18,14 +26,15 @@ class ProfileService {
             throw new NotFoundError("User not found");
         }
 
-        // Base profile data
         const profile: Record<string, unknown> = {
             id: user.id,
             email: user.email,
             username: user.username,
             name: user.name,
-            profileImage: `${env.APP_URL}/${user.profileImage}`,
+            profileImage: formatProfileImageUrl(user.profileImage),
             role: user.role.name,
+            authProvider: user.authProvider,
+            hasPassword: Boolean(user.password),
             createdAt: user.createdAt,
             updatedAt: user.updatedAt,
         };
@@ -33,13 +42,11 @@ class ProfileService {
     }
 
     async updateProfile(userId: string, data: UpdateProfileData) {
-        // Check if user exists
         const existingUser = await profileRepository.getUserProfile(userId);
         if (!existingUser) {
             throw new NotFoundError("User not found");
         }
 
-        // Check if username is being changed and if it's already taken
         if (data.username && data.username !== existingUser.username) {
             const usernameExists = await profileRepository.checkUsernameExists(data.username, userId);
             if (usernameExists) {
@@ -47,17 +54,21 @@ class ProfileService {
             }
         }
 
-        // Update profile
-        const updatedUser = await profileRepository.updateProfile(userId, data);
+        const updatedUser = await profileRepository.updateProfile(userId, {
+            name: data.name,
+            username: data.username,
+            profileImage: data.profileImage,
+        });
 
-        // Build response with role-specific fields
         const profile: Record<string, unknown> = {
             id: updatedUser.id,
             email: updatedUser.email,
             username: updatedUser.username,
             name: updatedUser.name,
-            profileImage: `${env.APP_URL}/${updatedUser.profileImage}`,
+            profileImage: formatProfileImageUrl(updatedUser.profileImage),
             role: updatedUser.role.name,
+            authProvider: updatedUser.authProvider,
+            hasPassword: Boolean(updatedUser.password),
             createdAt: updatedUser.createdAt,
             updatedAt: updatedUser.updatedAt,
         };

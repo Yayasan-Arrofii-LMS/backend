@@ -4,6 +4,7 @@ import { validateBody } from '../middlewares/schema.middleware';
 import {
     changePasswordSchema,
     forgotPasswordSchema,
+    googleLoginSchema,
     loginSchema,
     OTPSchema,
     registerSchema,
@@ -16,6 +17,8 @@ const authRouter = Router();
 const authController = new AuthController();
 
 authRouter.post('/login', validateBody(loginSchema), authController.login);
+authRouter.post('/google', validateBody(googleLoginSchema), authController.googleLogin);
+authRouter.post('/auth/google', validateBody(googleLoginSchema), authController.googleLogin);
 authRouter.post('/register', validateBody(registerSchema), authController.register);
 authRouter.post('/verify-otp', validateBody(OTPSchema), authController.verifyOTP);
 authRouter.get('/verify-role', authMiddleware, authController.checkRole);

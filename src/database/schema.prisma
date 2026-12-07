@@ -84,6 +84,12 @@ enum WorkshopParticipantStatus {
   CANCELLED
 }
 
+enum TeacherApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model Role {
   id        Int      @id @default(autoincrement())
   name      String   @unique
@@ -93,33 +99,37 @@ model Role {
 }
 
 model User {
-  id                       String                   @id @default(uuid())
-  email                    String                   @unique
-  username                 String                   @unique
-  name                     String
-  password                 String
-  profileImage             String
-  verified_at              DateTime?
-  createdAt                DateTime                 @default(now())
-  updatedAt                DateTime                 @updatedAt
-  role                     Role                     @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  roleId                   Int
-  xps                      Xp[]
-  User_Class               User_Class[]
-  User_Material            User_Material[]
-  user_assignment          User_Assignment[]
-  quiz_attempt             Quiz_Attempt[]
-  token                    Reset_Token[]
-  OTP                      OTP_Token[]
-  FileToken                FileToken[]
-  interests                UserInterest[]
-  activities               MaterialActivity[]
-  recommendation_histories Recommendation_History[]
-  workshopsInstructed      Workshop[]               @relation("WorkshopInstructor")
-  workshopParticipations   WorkshopParticipant[]
-  approvedClasses          Class[]                  @relation("ClassApprover")
-  approvedWorkshops        Workshop[]               @relation("WorkshopApprover")
-  approvedParticipants     WorkshopParticipant[]    @relation("ParticipantApprover")
+  id                          String                   @id @default(uuid())
+  email                       String                   @unique
+  username                    String                   @unique
+  name                        String
+  password                    String?
+  googleId                    String?                  @unique
+  authProvider                String                   @default("local")
+  profileImage                String
+  verified_at                 DateTime?
+  createdAt                   DateTime                 @default(now())
+  updatedAt                   DateTime                 @updatedAt
+  role                        Role                     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  roleId                      Int
+  xps                         Xp[]
+  User_Class                  User_Class[]
+  User_Material               User_Material[]
+  user_assignment             User_Assignment[]
+  quiz_attempt                Quiz_Attempt[]
+  token                       Reset_Token[]
+  OTP                         OTP_Token[]
+  FileToken                   FileToken[]
+  interests                   UserInterest[]
+  activities                  MaterialActivity[]
+  recommendation_histories    Recommendation_History[]
+  workshopsInstructed         Workshop[]               @relation("WorkshopInstructor")
+  workshopParticipations      WorkshopParticipant[]
+  approvedClasses             Class[]                  @relation("ClassApprover")
+  approvedWorkshops           Workshop[]               @relation("WorkshopApprover")
+  approvedParticipants        WorkshopParticipant[]    @relation("ParticipantApprover")
+  reviewedTeacherApplications TeacherApplication[]     @relation("TeacherApplicationReviewer")
+  teacherApplicationsCreated  TeacherApplication[]     @relation("TeacherApplicationCreatedUser")
 }
 
 model Xp {
@@ -403,12 +413,13 @@ model Attemp_Multiple_Answer {
 }
 
 model Reset_Token {
-  id        Int      @id @default(autoincrement())
-  token     String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id        Int       @id @default(autoincrement())
+  token     String    @unique
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
   userId    String
-  User      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  User      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model OTP_Token {
@@ -495,4 +506,25 @@ model Recommendation_History {
   @@unique([userId, materialId])
   @@index([userId, last_recommended_at])
   @@index([userId, primary_reason])
+}
+
+model TeacherApplication {
+  id              Int                      @id @default(autoincrement())
+  name            String
+  email           String
+  phone           String
+  expertise       String
+  motivation      String                   @db.Text
+  status          TeacherApplicationStatus @default(PENDING)
+  rejectionReason String?                  @db.Text
+  reviewedById    String?
+  reviewedAt      DateTime?
+  createdUserId   String?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+  reviewedBy      User?                    @relation("TeacherApplicationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  createdUser     User?                    @relation("TeacherApplicationCreatedUser", fields: [createdUserId], references: [id], onDelete: SetNull)
+
+  @@index([email, status])
+  @@index([status, createdAt])
 }
